@@ -801,14 +801,23 @@ impl Places {
         // of the user (minimised, or another app active): enumerating This PC loads shell
         // extensions and can touch the drives; the look happens again when one comes back.
         let mut misses: std::collections::HashMap<String, u8> = std::collections::HashMap::new();
+        // Explorador Azul: only after Windows says a device came or went, and a few looks more (`DEVICE_MISSES`). The look every 5 s
+        // took nearly all of the 1.2 % of the processor an idle window in front used (measured 2026-12-27; 0 % behind another window).
+        const LOOKS: u8 = DEVICE_MISSES + 1;
+        let (mut seen, mut looks) = (rf_win::removal::device_changes(), LOOKS);
         cx.spawn(async move |this, cx| loop {
-            if !rf_win::window::app_in_front() {
+            let changes = rf_win::removal::device_changes();
+            if changes != seen {
+                (seen, looks) = (changes, LOOKS);
+            }
+            if looks == 0 || !rf_win::window::app_in_front() {
                 cx.background_executor().timer(std::time::Duration::from_secs(5)).await;
                 if this.upgrade().is_none() {
                     break;
                 }
                 continue;
             }
+            looks -= 1;
             let found = cx.background_spawn(async move { rf_win::shellfolder::devices() }).await;
             let alive = this
                 .update(cx, |p, cx| {

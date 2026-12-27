@@ -68,6 +68,13 @@ struct State {
     refused: std::collections::HashSet<char>,
 }
 
+/// Counts Windows' word that a device came or went (a phone too, which has no drive letter).
+static DEVICE_CHANGES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn device_changes() -> u32 {
+    DEVICE_CHANGES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 static STATE: OnceLock<Mutex<State>> = OnceLock::new();
 static CALLBACK: OnceLock<Mutex<Option<OnQuery>>> = OnceLock::new();
 
@@ -217,6 +224,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
 }
 
 fn on_device_change(hwnd: HWND, event: u32, lp: LPARAM) -> LRESULT {
+    // (0x0007: DBT_DEVNODES_CHANGED, the only word a phone gets)
+    if matches!(event, 0x0007 | DBT_DEVICEARRIVAL | DBT_DEVICEREMOVECOMPLETE) {
+        DEVICE_CHANGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
     let handle_info = || -> Option<(isize, isize)> {
         if lp.0 == 0 {
             return None;
