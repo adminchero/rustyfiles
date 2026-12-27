@@ -1,0 +1,45 @@
+name: Explorador Azul
+
+# Compila la version propia para Windows x64 en los servidores de GitHub y deja los archivos para descargar.
+# Se ejecuta al subir cambios a esta rama, o a mano (Actions > Explorador Azul > Run workflow).
+on:
+  push:
+    branches: [explorador-azul]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: explorador-azul
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+      - name: Cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          shared-key: explorador-azul
+      - name: Compilar
+        run: cargo build --release --locked -p rf-app -p rf-dialog
+      - name: Reunir archivos
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory salida | Out-Null
+          Copy-Item target/release/rustyfiles.exe, target/release/rustyfiles_dialog.dll, LICENSE, THIRD-PARTY-NOTICES.md salida
+          Get-ChildItem salida -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Tee-Object salida/SHA256.txt
+      - name: Guardar
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: explorador-azul
+          path: salida
+          if-no-files-found: error
+          retention-days: 14
