@@ -7,6 +7,7 @@ Es una versión modificada y **no es oficial**. Se conservan `LICENSE` (MIT) y `
 
 - Nombre, ícono y tema propios, con ajustes ligeros (`explorador-azul/`).
 - Inicio por bloques, "Mover a…" y "Enviar" (`crates/rf-app/src/azul.rs`).
+- Panel "Mi estilo" (`crates/rf-app/src/estilo.rs`).
 - Aviso antes de eliminar algo de una carpeta sincronizada.
 - F3 busca y F4 va a la dirección.
 - No se actualiza sola: la actualización del original reemplazaría estos cambios.

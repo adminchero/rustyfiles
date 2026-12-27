@@ -381,7 +381,8 @@ impl Render for HomeSearch {
                         move |_, cx| {
                             let _ = me.update(cx, |v, cx| v.run(cx));
                         }
-                    })),
+                    }))
+                    .child(crate::settings_view::button("home-style", &p, "Mi estilo", crate::estilo::show)),
             )
             .child(chips)
     }
@@ -416,7 +417,7 @@ impl FolderView {
         self.home_search.as_ref().is_some_and(|s| s.read(cx).input.read(cx).focus_handle(cx).is_focused(window))
     }
 
-    fn reread(&self, cx: &mut Context<Self>) -> Done {
+    fn reread_when_done(&self, cx: &mut Context<Self>) -> Done {
         let me = cx.entity().downgrade();
         Rc::new(move |cx| {
             let _ = me.update(cx, |v, cx| v.refresh(cx));
@@ -425,7 +426,7 @@ impl FolderView {
 
     /// The command bar's "Mover a…".
     pub(crate) fn move_to_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let done = self.reread(cx);
+        let done = self.reread_when_done(cx);
         show_move(self.selection_paths(), done, window, cx);
     }
 
@@ -474,7 +475,7 @@ impl FolderView {
                     )
                     .child(command(("home-dl-open", i).into(), "Abrir").on_click(cx.listener(move |_, _, _, cx| crate::folder_view::open_in_background(open.clone(), cx))))
                     .child(command(("home-dl-move", i).into(), "Mover a…").on_click(cx.listener(move |this, _, window, cx| {
-                        let done = this.reread(cx);
+                        let done = this.reread_when_done(cx);
                         show_move(vec![mv.clone()], done, window, cx);
                     })))
                     .child(command(("home-dl-send", i).into(), "Enviar").on_click(cx.listener(move |_, ev: &ClickEvent, window, cx| {

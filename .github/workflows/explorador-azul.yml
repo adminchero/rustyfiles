@@ -34,7 +34,7 @@ jobs:
           cargo build --release --locked -p rf-app -p rf-dialog 2>&1 | Tee-Object registro.txt
           if ($LASTEXITCODE -ne 0) {
             # (los errores quedan a la vista en la pagina de la compilacion)
-            Select-String -Path registro.txt -Pattern '^error' -Context 0,12 | Select-Object -First 9 | ForEach-Object {
+            Select-String -Path registro.txt -Pattern '^error' -Context 0,14 | Select-Object -First 9 | ForEach-Object {
               $texto = (@($_.Line) + $_.Context.PostContext) -join '%0A'
               Write-Host "::error::$texto"
             }

@@ -38,6 +38,7 @@ mod cursor_blur;
 mod convert_documents;
 mod aliases;
 mod azul;
+mod estilo;
 mod app_icon;
 mod background;
 mod cut_marks;

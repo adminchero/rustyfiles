@@ -11494,6 +11494,7 @@ impl FolderView {
 
         items.push(Item::Separator);
         items.push(Item::sub(t!("Ana sayfa bölümleri"), MenuIcon::Lucide(L::House), section_items));
+        items.push(Item::action("Mi estilo…", MenuIcon::Lucide(L::Palette), crate::estilo::show));
 
         if !self.picking {
             items.push(
