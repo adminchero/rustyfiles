@@ -11510,7 +11510,13 @@ impl FolderView {
 
     fn render_home(&mut self, p: &Palette, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let places = self.places.read(cx);
-        let pinned = places.pinned.clone();
+        let mut pinned = places.pinned.clone();
+        // Explorador Azul: the cloud folders are quick access too (not Linux's, which share their sidebar section)
+        for c in places.cloud.iter().filter(|c| !c.path.to_string_lossy().starts_with(r"\\wsl")) {
+            if !pinned.iter().any(|f| f.path == c.path) {
+                pinned.push(c.clone());
+            }
+        }
         let drives = places.drives.clone();
         let windows_file_explorer_theme = cx.global::<crate::settings::Settings>().windows_file_explorer_theme;
         let sidebar_windows_icons = cx.global::<crate::settings::Settings>().sidebar_windows_icons;

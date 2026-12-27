@@ -11,6 +11,7 @@ Es una versión modificada y **no es oficial**. Se conservan `LICENSE` (MIT) y `
 - Aviso antes de eliminar algo de una carpeta sincronizada.
 - F3 busca y F4 va a la dirección.
 - Busca teléfonos solo cuando Windows avisa de un cambio, no cada 5 segundos.
+- Al cerrarse termina sin descargar los complementos de otros programas, que a veces dejaban el proceso atascado.
 - No se actualiza sola: la actualización del original reemplazaría estos cambios.
 
 ## Cómo traer mejoras y arreglos de seguridad del original

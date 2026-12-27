@@ -1252,7 +1252,8 @@ impl FolderView {
                         crate::status_center::delete(cx, paths.clone(), permanent);
                         Ok(())
                     }),
-                    crate::prompt::Button::cancel(),
+                    // (the primary one, so that Enter keeps the files)
+                    crate::prompt::Button::new(t!("İptal"), crate::prompt::Kind::Primary, |_, _, _| Ok(())),
                 ],
                 window,
                 cx,

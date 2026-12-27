@@ -1182,6 +1182,12 @@ pub fn end_after_pdf(code: i32) {
     rf_win::look::pdf::end_process_after_use(code);
 }
 
+/// The end of every process of Explorador Azul, see `rf_win::look::pdf::end_process`.
+pub fn end() {
+    log::logger().flush();
+    rf_win::look::pdf::end_process(0);
+}
+
 /// rustyfiles'ın girişi.
 /// Start-up timing (`RUSTYFILES_TRACE_START=1`, logged at info): milliseconds since the process
 /// was created, at the steps before the first window.

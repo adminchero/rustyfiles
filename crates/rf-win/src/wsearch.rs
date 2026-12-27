@@ -71,15 +71,17 @@ fn sql_for(root: &Path, query: &str, max: usize) -> anyhow::Result<String> {
 /// Windows 11, `System.Search.Contents:word` gave the same SQL and the same hits as `sisältö:word`. Words in double quotes are left
 /// as they are. Pure.
 fn canonical_keywords(query: &str) -> String {
-    const KEYWORD: &str = "content:";
+    // (`kind:`: 0 hits on a Spanish Windows, which knows only `clase:`; `System.Kind:picture` found them, 2026-12-27)
+    const KEYWORDS: [(&str, &str); 2] = [("content:", "System.Search.Contents:"), ("kind:", "System.Kind:")];
     let mut out = String::with_capacity(query.len() + 16);
     let mut quoted = false;
     let mut at_start = true;
     let mut rest = query;
     while let Some(c) = rest.chars().next() {
-        if !quoted && at_start && rest.get(..KEYWORD.len()).is_some_and(|k| k.eq_ignore_ascii_case(KEYWORD)) {
-            out.push_str("System.Search.Contents:");
-            rest = &rest[KEYWORD.len()..];
+        let keyword = KEYWORDS.iter().find(|(k, _)| !quoted && at_start && rest.get(..k.len()).is_some_and(|r| r.eq_ignore_ascii_case(k)));
+        if let Some((keyword, canonical)) = keyword {
+            out.push_str(canonical);
+            rest = &rest[keyword.len()..];
             at_start = false;
             continue;
         }
@@ -255,7 +257,7 @@ mod tests {
     #[test]
     fn content_is_asked_by_its_canonical_name() {
         assert_eq!(canonical_keywords("content:Kardex"), "System.Search.Contents:Kardex");
-        assert_eq!(canonical_keywords(r#"CONTENT:"due date" kind:document"#), r#"System.Search.Contents:"due date" kind:document"#);
+        assert_eq!(canonical_keywords(r#"CONTENT:"due date" kind:document"#), r#"System.Search.Contents:"due date" System.Kind:document"#);
         assert_eq!(canonical_keywords("report (content:x OR -content:y)"), "report (System.Search.Contents:x OR -System.Search.Contents:y)");
         // not a keyword: inside a word, inside quotes, the localized keyword, nothing
         assert_eq!(canonical_keywords("mycontent:x"), "mycontent:x");

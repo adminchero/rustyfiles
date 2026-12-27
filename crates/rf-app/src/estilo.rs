@@ -58,12 +58,20 @@ pub(crate) fn apply(p: &mut Palette) {
 
 const MODES: [&str; 3] = ["Ligero", "Equilibrado", "Visual"];
 
+/// What a background took in the light mode: memory, and the processor while scrolling (up to 32 % with the solid one).
+fn back_cost(back: usize) -> &'static str {
+    match back {
+        1 => "Medido en modo Ligero: hasta 38 MB, y hasta 64 % del procesador al desplazarte.",
+        _ => "Medido en modo Ligero: hasta 43 MB, y hasta 68 % del procesador al desplazarte.",
+    }
+}
+
 /// What each mode took on the user's laptop, the most of every measurement (`mediciones.md`), or that nobody measured it.
 fn mode_cost(mode: usize) -> (&'static str, bool) {
     match mode {
         0 => ("Medido en tu laptop: hasta 29 MB de memoria.", false),
-        1 => ("Animaciones suaves. Todavía no se ha medido en tu laptop.", false),
-        _ => ("Usa la tarjeta gráfica. Medido en tu laptop: hasta 71 MB. Supera tu límite de 60 MB.", true),
+        1 => ("Animaciones suaves. Medido en tu laptop: hasta 40 MB de memoria.", false),
+        _ => ("Usa la tarjeta gráfica. Medido en tu laptop: hasta 65 MB. Supera tu límite de 60 MB.", true),
     }
 }
 
@@ -212,7 +220,7 @@ impl Render for Style {
                         settings::update(cx, |s| s.background_opacity = opacities[i])
                     }))
                 })
-                .when(back != 0, |d| d.child(note("El consumo de este fondo todavía no se ha medido en tu laptop.", false)))
+                .when(back != 0, |d| d.child(note(back_cost(back), false)))
                 .into_any_element(),
         );
 

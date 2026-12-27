@@ -80,10 +80,18 @@ static USED: AtomicBool = AtomicBool::new(false);
 /// core busy, and `taskkill` could not end it. Ending the process this way skips that unloading; Windows takes back the
 /// memory, the files and the device itself.
 pub fn end_process_after_use(code: i32) {
-    use windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
     if USED.load(Ordering::Acquire) {
-        let _ = unsafe { TerminateProcess(GetCurrentProcess(), code as u32) };
+        end_process(code);
     }
+}
+
+/// Ends this process at once with `code`, without unloading its DLLs. To be called last, when everything is saved and closed.
+///
+/// Explorador Azul ends this way every time: the shell extensions of other programs (OneDrive's and Adobe's were loaded) now and
+/// then kept the process for good while they were unloaded, with no window and one thread waiting (seen on 2026-12-27).
+pub fn end_process(code: i32) {
+    use windows::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
+    let _ = unsafe { TerminateProcess(GetCurrentProcess(), code as u32) };
 }
 
 impl Pdf {
