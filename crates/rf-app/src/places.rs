@@ -190,6 +190,14 @@ pub fn toggle_drive_place(path: PathBuf, cx: &mut gpui::App) {
     });
 }
 
+/// Explorador Azul: the last files that came into Downloads, for Home's own block of them; set with each reading of the recent items.
+static LAST_DOWNLOADS: std::sync::Mutex<Vec<Recent>> = std::sync::Mutex::new(Vec::new());
+const DOWNLOADS_SHOWN: usize = 8;
+
+pub(crate) fn last_downloads() -> Vec<Recent> {
+    LAST_DOWNLOADS.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// How many recent items Home lists (14 until 1.0.2; the user: longer).
 const RECENT_SHOWN: usize = 30;
 
@@ -199,8 +207,11 @@ fn load_recent(limit: usize) -> Vec<Recent> {
     let mut all = windows_recent(limit);
     #[cfg(target_os = "linux")]
     all.extend(desktop_recent(limit));
+    // (read whether they join the list or not: Home has a block of its own for them)
+    let downloads = recent_downloads(limit);
+    *LAST_DOWNLOADS.lock().unwrap_or_else(|e| e.into_inner()) = downloads.iter().take(DOWNLOADS_SHOWN).cloned().collect();
     if RECENT_ARRIVALS.load(std::sync::atomic::Ordering::Relaxed) {
-        all.extend(recent_downloads(limit));
+        all.extend(downloads);
         all.extend(arrivals());
     }
     merge_recent(all, limit)

@@ -1228,6 +1228,8 @@ fn toolbar_icon_of(key: &str) -> L {
     match key {
         "new" => L::CirclePlus,
         "newfolder" => L::FolderPlus,
+        "moveto" => L::FolderInput,
+        "send" => L::Send,
         "cut" => L::Scissors,
         "copy" => L::Copy,
         "paste" => L::ClipboardPaste,
@@ -4441,7 +4443,9 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         move || {
             use crate::toolbar_layout::{Look, SEP};
             // (key, id, label, off unless asked for)
-            const BUTTONS: [(&str, &str, &str, bool); 32] = [
+            const BUTTONS: [(&str, &str, &str, bool); 34] = [
+                ("moveto", "tb-moveto", "Mover a…", false),
+                ("send", "tb-send", "Enviar", false),
                 ("new", "tb-new", "Yeni", false),
                 ("newfolder", "tb-newfolder", "Yeni klasör", true),
                 ("cut", "tb-cut", "Kes", false),
@@ -4729,7 +4733,9 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         None,
         None,
         move || {
-            const SECTIONS: [(&str, &str, &str); 6] = [
+            const SECTIONS: [(&str, &str, &str); 8] = [
+                ("search", "hm-search", "Buscador"),
+                ("downloads", "hm-downloads", "Descargas recientes"),
                 ("quick", "hm-quick", "Hızlı Erişim"),
                 ("drives", "hm-drives", "Sürücüler"),
                 ("devices", "hm-devices", "Cihazlar"),

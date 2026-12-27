@@ -394,7 +394,9 @@ fn bind(cx: &mut App) {
         KeyBinding::new("shift-f6", MoveToOtherPane, f),
         KeyBinding::new("shift-delete", DeletePermanently, f),
         KeyBinding::new("f2", RenameItem, f),
-        KeyBinding::new("f4", EditFiles, f),
+        // (F3 searches and F4 goes to the address, as in Explorer)
+        KeyBinding::new("f3", FocusSearch, None),
+        KeyBinding::new("f4", FocusAddress, None),
         KeyBinding::new("ctrl-shift-n", NewFolder, f),
         KeyBinding::new("shift-f10", ShowContextMenu, f),
         KeyBinding::new("menu", ShowContextMenu, f),

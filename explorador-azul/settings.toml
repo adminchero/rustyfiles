@@ -44,6 +44,11 @@ default_view = "details"
 
 # Aspecto: barra lateral simple
 sidebar_folded = ["tags"]
-home_hidden = ["network", "tags"]
+home_hidden = ["network"]
+recent_arrivals = false            # las descargas tienen su propio bloque en Inicio
+
+# Barra de botones: Mover a y Enviar con su nombre
+toolbar_hidden = ["share"]
+toolbar_look = ["moveto=both", "send=both"]
 sidebar_drive_space = true
 sidebar_drive_free = true

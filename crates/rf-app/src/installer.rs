@@ -612,6 +612,9 @@ pub fn spawn_checks(cx: &mut gpui::App, changed: impl Fn(&mut gpui::App) + 'stat
         log::info!("store edition: package {}", rf_win::package::full_name().unwrap_or_default());
         set(State::Store);
     }
+    if OWN_BUILD && !fake {
+        set(State::NotInstalled); // (the About page says that this copy does not update itself)
+    }
     if (OWN_BUILD || std::env::var_os("RUSTYFILES_CONFIG_DIR").is_some()) && !fake {
         return;
     }

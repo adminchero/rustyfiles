@@ -1236,6 +1236,29 @@ impl FolderView {
             DeletePref::PermanentOnly => permanent || rf_win::recycle_settings::windows_asks_before_recycling(),
             DeletePref::Never => false,
         };
+        // Explorador Azul: a synced item goes from the cloud and the other devices too, so that is always asked and said
+        if paths.iter().any(|p| rf_win::listing::synced(p)) {
+            let what = if paths.len() == 1 { format!("«{}»", rf_core::history::display_name(&paths[0])) } else { format!("{} elementos", paths.len()) };
+            let place = if permanent { "Aquí se borrará sin pasar por la papelera de Windows. " } else { "" };
+            crate::prompt::show(
+                "¿Eliminar también de la nube?",
+                Some(format!(
+                    "{what} está en una carpeta sincronizada, como OneDrive. Si lo eliminas, también desaparecerá de la nube y de tus otros dispositivos. {place}\
+                     Si solo quieres espacio en esta PC, cancela y usa «Liberar espacio» del clic derecho."
+                )),
+                None,
+                vec![
+                    crate::prompt::Button::new("Eliminar en todas partes", crate::prompt::Kind::Danger, move |_, _, cx| {
+                        crate::status_center::delete(cx, paths.clone(), permanent);
+                        Ok(())
+                    }),
+                    crate::prompt::Button::cancel(),
+                ],
+                window,
+                cx,
+            );
+            return;
+        }
         // Total Commander's question (Settings → `tc_confirm_ops`) stands in for the app's own: the items listed, and where they go
         if self.tc_on && cx.global::<crate::settings::Settings>().tc_confirm_ops {
             let listed = paths.clone();

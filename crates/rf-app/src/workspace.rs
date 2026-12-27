@@ -7881,6 +7881,10 @@ impl Workspace {
                 "newfolder" => extra("newfolder").then(|| {
                     cmd("cb-newfolder", L::FolderPlus, "Yeni klasör  (Ctrl+Shift+N)", in_folder || cloud, look("newfolder"), cx, |_, w, cx| w.dispatch_action(Box::new(NewFolder), cx)).into_any_element()
                 }),
+                "moveto" => on("moveto").then(|| {
+                    cmd("cb-moveto", L::FolderInput, "Mover a…", ferry_sel, look("moveto"), cx, |this, w, cx| this.with_tab(cx, |v, cx| v.move_to_dialog(w, cx))).into_any_element()
+                }),
+                "send" => on("send").then(|| drop("cb-send", L::Send, None, "Enviar", ferry_sel, look("send"), cx, |_, _| crate::ctx_menu::BarMenu::Send).into_any_element()),
                 "cut" => on("cut").then(|| {
                     cmd("cb-cut", L::Scissors, "Kes  (Ctrl+X)", transfer_sel, look("cut"), cx, |this, w, cx| {
                         this.with_tab(cx, |v, cx| v.copy_to_clipboard(rf_win::fileops::Transfer::Move, w, cx))

@@ -1926,7 +1926,10 @@ pub struct FolderView {
     /// Begin inline rename on the next render (needs a Window).
     pending_rename: bool,
     /// Shown by the Open/Save dialog: opening a file picks it instead.
-    picking: bool,
+    pub(crate) picking: bool,
+    /// Explorador Azul: Home's search strip, while Home is shown, and whether its tags are unfolded.
+    pub(crate) home_search: Option<Entity<crate::azul::HomeSearch>>,
+    home_tags_open: bool,
     /// A recent item of the Home page pressed with the left button, and where: moved far enough, it is dragged out (`drag_paths_out`).
     home_press: Option<(PathBuf, Point<Pixels>)>,
     /// Where the right button went down on an item of the details or grid list: a move from there starts a drag with the right button
@@ -2448,6 +2451,8 @@ impl FolderView {
             home_press: None,
             right_press: None,
             home_selected: None,
+            home_search: None,
+            home_tags_open: false,
             home_groups: Vec::new(),
             home_at: None,
             home_tile: None,
@@ -11461,7 +11466,9 @@ impl FolderView {
             );
         }
 
-        const SECTIONS: [(&str, &str); 6] = [
+        const SECTIONS: [(&str, &str); 8] = [
+            ("search", "Buscador"),
+            ("downloads", "Descargas recientes"),
             ("quick", "Hızlı Erişim"),
             ("drives", "Sürücüler"),
             ("devices", "Cihazlar"),
@@ -11695,7 +11702,9 @@ impl FolderView {
             };
             let cloud_mount = crate::places::is_google_drive_mount(&d);
             let frac = d.used_fraction();
-            let bar_color = if frac > 0.9 { p.danger } else { p.accent };
+            // (under 15 % free, but a disc is always full)
+            let low = d.total > 0 && !cloud_mount && d.kind != rf_win::DriveKind::Optical && d.free < d.total / 100 * 15;
+            let bar_color = if low { p.danger } else { p.accent };
             let menu_root = root.clone();
             drive_roots[slot].push((root.clone(), true));
             drive_names[slot].push(crate::places::drive_name(&d));
@@ -11826,7 +11835,14 @@ impl FolderView {
                                             .text_color(p.text_secondary)
                                             .child(div().min_w_0().overflow_hidden().text_ellipsis().child(if cloud_mount { t!("Bulut kotası için Google One’a bakın").to_string() } else if d.total > 0 { crate::rtl::capacity_line(&format::size(d.free), t!("boş"), &format::size(d.total)) } else { String::new() }))
                                             .when(!cloud_mount && d.total > 0, |r| r.child(div().flex_shrink_0().child(format!("{}%", (frac * 100.).round() as u32)))),
-                                    ),
+                                    )
+                                    .when(low, |tile| {
+                                        tile.child(
+                                            h_flex().gap_1().items_center().text_xs().text_color(p.danger)
+                                                .child(Icon::new(L::TriangleAlert).size(icon::SM))
+                                                .child("Queda poco espacio"),
+                                        )
+                                    }),
                             )
                             // where the space goes, as its own tab (the card itself opens the drive)
                             .child(
@@ -11973,6 +11989,12 @@ impl FolderView {
         if has_recent {
             nav.push(HomeGroup { cols: 1, items: recent.iter().map(|r| (r.target.clone(), r.is_dir)).collect(), names: recent.iter().map(|r| r.name.clone()).collect(), kind: 5 });
         }
+        // (the arrow keys go through the blocks in the order they are drawn in)
+        let block_order = crate::azul::home_order(&cx.global::<crate::settings::Settings>().home_order);
+        nav.sort_by_key(|g| {
+            let key = match g.kind { 0 => "quick", 4 => "network", 5 => "recent", _ => "drives" };
+            block_order.iter().position(|b| *b == key)
+        });
         self.home_groups = nav;
         let mut recent_list = v_flex().gap_0p5().max_w(px(900.));
         let recent_times: Vec<String> = if has_recent { recent.iter().map(|r| format::datetime(r.used_ms)).collect() } else { Vec::new() };
@@ -12335,34 +12357,45 @@ impl FolderView {
         // draws nothing by itself, and the bar was attached to the lists and the Settings page only). Always drawn while the page is
         // taller than the window, as on the Settings page (issue 3175): like it, Home is a page that is a wheel turn away from more,
         // not a list, and a bar that shows only while scrolling says nothing of that. Not when Settings → "Show scrollbar" is off.
-        let scrollbar = cx.global::<crate::settings::Settings>().show_scrollbar.then(|| Scrollbar::vertical("home-scrollbar", &self.home_scroll, ScrollbarMode::Always));
-        div().id("home-page").size_full().relative().child(
-        div()
-            .id("home")
-            .size_full()
-            .relative()
-            .overflow_y_scroll()
-            .track_scroll(&self.home_scroll)
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(|this, ev: &MouseDownEvent, window, cx| {
-                    cx.stop_propagation();
-                    this.show_home_context_menu(ev.position, window, cx);
-                }),
-            )
-            .child(width_probe)
-            .child(
-                v_flex()
-                    .p_6()
-                    .gap_4()
-                    .when(!self.picking, |d| d.children(crate::suggest::invitation(p, now_ms, cx)))
-                    // what makes the most of rustyfiles, until closed (suggest.rs)
-                    .when(crate::suggest::quick_setup_shown(cx), |d| d.child(crate::suggest::quick_setup(p, avail, cx)).child(div().h_2()))
-                    .when(shown("quick"), |d| d.child(section(t!("Hızlı Erişim"))).child(pinned_grid).child(div().h_2()))
-                    .children(drive_sections)
-                    .when(has_devices, |d| d.child(div().h_2()).child(section(t!("Cihazlar"))).child(device_grid))
-                    .when(has_network, |d| d.child(div().h_2()).child(section(t!("Ağ konumları"))).child(network_grid))
-                    .when(has_tags, |d| d.child(div().h_2()).child(section(t!("Etiketler"))).child(tag_grid))
+        // Explorador Azul: Home is made of blocks, each hidden or shown and in the user's order
+        let downloads = if shown("downloads") && !self.picking { self.home_downloads(p, cx) } else { None };
+        let block = || v_flex().gap_4().pb_2();
+        let tags_open = self.home_tags_open;
+        let mut made: Vec<(&'static str, AnyElement)> = Vec::new();
+        if let Some(search) = self.home_search.clone() {
+            made.push(("search", block().child(search).into_any_element()));
+        }
+        if shown("quick") {
+            made.push(("quick", block().child(section(t!("Hızlı Erişim"))).child(pinned_grid).into_any_element()));
+        }
+        if let Some(list) = downloads {
+            made.push(("downloads", block().child(section("Descargas recientes")).child(list).into_any_element()));
+        }
+        if !drive_sections.is_empty() {
+            made.push(("drives", block().children(drive_sections).into_any_element()));
+        }
+        if has_devices {
+            made.push(("devices", block().child(section(t!("Cihazlar"))).child(device_grid).into_any_element()));
+        }
+        if has_network {
+            made.push(("network", block().child(section(t!("Ağ konumları"))).child(network_grid).into_any_element()));
+        }
+        if has_tags {
+            let head = h_flex()
+                .id("home-tags-head")
+                .gap_1()
+                .items_center()
+                .cursor_pointer()
+                .child(Icon::new(if tags_open { L::ChevronDown } else { L::ChevronRight }).size(icon::SM).text_color(p.text_secondary))
+                .child(section(t!("Etiketler")))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.home_tags_open = !this.home_tags_open;
+                    cx.notify();
+                }));
+            made.push(("tags", block().child(head).when(tags_open, |d| d.child(tag_grid)).into_any_element()));
+        }
+        if recent_off_note || has_any_recent {
+            let recent_block = block()
                     .when(recent_off_note, |d| {
                         d.child(div().h_2()).child(section(t!("Son kullanılanlar"))).child(
                             div().max_w(px(900.)).text_sm().text_color(p.text_secondary).child(t!(
@@ -12465,7 +12498,35 @@ impl FolderView {
                                 d.child(div().max_w(px(900.)).text_sm().text_color(p.text_secondary).child(t!("Filtreye uyan öğe yok.")))
                             })
                             .when(has_recent, |d| d.child(recent_list))
-                    }),
+                    });
+            made.push(("recent", recent_block.into_any_element()));
+        }
+        made.sort_by_key(|(key, _)| block_order.iter().position(|b| b == key));
+        let blocks: Vec<AnyElement> = made.into_iter().map(|(_, el)| el).collect();
+        let scrollbar = cx.global::<crate::settings::Settings>().show_scrollbar.then(|| Scrollbar::vertical("home-scrollbar", &self.home_scroll, ScrollbarMode::Always));
+        div().id("home-page").size_full().relative().child(
+        div()
+            .id("home")
+            .size_full()
+            .relative()
+            .overflow_y_scroll()
+            .track_scroll(&self.home_scroll)
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, ev: &MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    this.show_home_context_menu(ev.position, window, cx);
+                }),
+            )
+            .child(width_probe)
+            .child(
+                v_flex()
+                    .p_6()
+                    .gap_4()
+                    .when(!self.picking, |d| d.children(crate::suggest::invitation(p, now_ms, cx)))
+                    // what makes the most of rustyfiles, until closed (suggest.rs)
+                    .when(crate::suggest::quick_setup_shown(cx), |d| d.child(crate::suggest::quick_setup(p, avail, cx)).child(div().h_2()))
+                    .children(blocks),
             ),
         )
         .children(scrollbar)
@@ -13966,6 +14027,7 @@ impl Render for FolderView {
         if self.view_mode == ViewMode::Details {
             self.refresh_auto_cols(window, cx);
         }
+        self.keep_home_search(window, cx);
         let content = match self.location() {
             Location::Home => {
                 let page = self.render_home(&p, window, cx);
@@ -14302,9 +14364,12 @@ impl Render for FolderView {
                 let bg = this.selected.is_empty();
                 this.show_context_menu(bg, window, cx)
             }))
-            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|this, ev: &KeyDownEvent, window, cx| {
                 // a key ends a wheel click's auto-scroll (and still does its own job)
                 this.end_autoscroll(cx);
+                if this.typing_in_home_search(window, cx) {
+                    return;
+                }
                 this.on_typeahead(ev, cx)
             }))
             .on_key_up(cx.listener(|this, ev: &KeyUpEvent, _, cx| this.on_key_up(ev, cx)))

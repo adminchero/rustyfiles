@@ -433,6 +433,14 @@ fn inside_sync_root(dir: &Path, roots: &[std::path::PathBuf]) -> bool {
     })
 }
 
+/// Whether `path` is synced by a cloud program (OneDrive or any other that Windows knows), or holds a synced folder.
+pub fn synced(path: &Path) -> bool {
+    let mut roots = sync_root_paths();
+    // (OneDrive's own word for its folder: there while its registration is not)
+    roots.extend(["OneDrive", "OneDriveConsumer", "OneDriveCommercial"].into_iter().filter_map(std::env::var_os).filter(|v| !v.is_empty()).map(Into::into));
+    inside_sync_root(path, &roots) || roots.iter().any(|r| inside_sync_root(r, &[path.to_path_buf()]))
+}
+
 /// The reparse tags of a symbolic link and of a junction (or a volume mount point): the ones Explorer marks with its arrow.
 fn is_link_tag(tag: u32) -> bool {
     const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;

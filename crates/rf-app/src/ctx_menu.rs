@@ -1347,6 +1347,8 @@ pub enum BarMenu {
     View { dual: bool, shelf: bool },
     /// The optional Compress button: the "Sıkıştır" submenu for the selection (discussion 677).
     Compress,
+    /// Explorador Azul's Enviar button.
+    Send,
     /// The optional Extract button: the "Çıkar" submenu for the selected archives (discussion 677).
     Extract,
     /// The optional Ferry button: the "Ferry ile gönder" submenu for the selection, the devices nearby in one click.
@@ -1397,6 +1399,13 @@ impl FolderView {
                     return;
                 }
                 compress_menu(&sel)
+            }
+            BarMenu::Send => {
+                let sel = self.selection_paths();
+                if sel.is_empty() {
+                    return;
+                }
+                crate::azul::send_items(sel)
             }
             BarMenu::Extract => {
                 // inside an archive: the archive that is open (its members are not files to extract one by one)
@@ -2222,7 +2231,7 @@ pub(crate) fn quick_compress(cx: &mut App, items: Vec<PathBuf>, format: Option<r
     }
 }
 
-fn compress(cx: &mut App, items: Vec<PathBuf>, format: rf_archive::Format) {
+pub(crate) fn compress(cx: &mut App, items: Vec<PathBuf>, format: rf_archive::Format) {
     let Some((dir, stem)) = archive_stem(&items) else { return };
     let dest = dir.join(format!("{stem}.{}", format.extension()));
     crate::status_center::compress(cx, items, dest, format);

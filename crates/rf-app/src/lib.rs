@@ -37,6 +37,7 @@ mod convert_video_helper;
 mod cursor_blur;
 mod convert_documents;
 mod aliases;
+mod azul;
 mod app_icon;
 mod background;
 mod cut_marks;

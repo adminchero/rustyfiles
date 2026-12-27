@@ -1221,6 +1221,14 @@ pub struct Settings {
     /// Sections of the Home page that are hidden: "quick", "drives", "devices", "tags",
     /// "network", "recent".
     pub home_hidden: Vec<String>,
+    /// Explorador Azul: the order of Home's blocks (`azul::HOME_BLOCKS`). Empty: the default order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub home_order: Vec<String>,
+    /// Explorador Azul: the folders "Mover a…" keeps at its top, and the last ones it moved something to (newest first).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub move_favorites: Vec<std::path::PathBuf>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub move_recent: Vec<std::path::PathBuf>,
     /// The Home page's drives are three groups, as in This PC: local disks, removable drives (USB, discs) and network drives (off: one list).
     /// A group can be hidden on its own with `home_hidden` ("drives_local", "drives_removable", "drives_network").
     pub home_split_drives: bool,
@@ -2476,6 +2484,9 @@ impl Default for Settings {
             sidebar_groups_on: false,
             drive_place_icons: Vec::new(),
             home_hidden: Vec::new(),
+            home_order: Vec::new(),
+            move_favorites: Vec::new(),
+            move_recent: Vec::new(),
             home_split_drives: false,
             home_drives_list: false,
             recent_cleared_ms: 0,

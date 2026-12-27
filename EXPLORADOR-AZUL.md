@@ -1,0 +1,27 @@
+# Explorador Azul
+
+Explorador de archivos personal, basado en [rustyfiles](https://github.com/gelenmedya/rustyfiles) 1.3.4, de Özer Güzel (Gelen Medya).
+Es una versión modificada y **no es oficial**. Se conservan `LICENSE` (MIT) y `THIRD-PARTY-NOTICES.md`.
+
+## Qué cambia
+
+- Nombre, ícono y tema propios, con ajustes ligeros (`explorador-azul/`).
+- Inicio por bloques, "Mover a…" y "Enviar" (`crates/rf-app/src/azul.rs`).
+- Aviso antes de eliminar algo de una carpeta sincronizada.
+- F3 busca y F4 va a la dirección.
+- No se actualiza sola: la actualización del original reemplazaría estos cambios.
+
+## Cómo traer mejoras y arreglos de seguridad del original
+
+1. Revisar las [versiones del original](https://github.com/gelenmedya/rustyfiles/releases). Descargar solo de ese repositorio.
+2. En la rama `explorador-azul`:
+
+   ```
+   git remote add original https://github.com/gelenmedya/rustyfiles
+   git fetch original --tags
+   git merge v<versión>
+   ```
+
+3. Resolver los conflictos conservando `OWN_BUILD = true` en `crates/rf-app/src/installer.rs`.
+4. Subir la rama: GitHub Actions compila y deja la carpeta portátil en "Artifacts".
+5. Probar con archivos falsos antes de reemplazar la carpeta `current`. La carpeta `data` guarda los ajustes y no se toca.
