@@ -1,0 +1,49 @@
+/* Paleta de Explorador Azul, para reutilizar en otros proyectos */
+:root {
+  --window-bg: #0B1622;
+  --titlebar-bg: #0B1622;
+  --sidebar-bg: #0B1622;
+  --content-bg: #0F1D2C;
+  --address-bar-bg: #14273A;
+  --card-bg: #14273A;
+  --bar-bg: #0F1D2C;
+  --tile-bg: #14273A;
+  --tile-hover: #1B344C;
+  --border: #FFFFFF1F;
+  --divider: #FFFFFF14;
+  --text: #EAF2F9;
+  --text-secondary: #A9BED1;
+  --text-tertiary: #7F97AD;
+  --accent: #4CC2FF;
+  --accent-text: #04243A;
+  --hover: #FFFFFF12;
+  --pressed: #FFFFFF1F;
+  --selection: #4CC2FF38;
+  --selection-border: #4CC2FF;
+  --tab-active: #14273A;
+  --danger: #FF8A80;
+}
+:root[data-tema="claro"] {
+  --window-bg: #EEF4F9;
+  --titlebar-bg: #EEF4F9;
+  --sidebar-bg: #EEF4F9;
+  --content-bg: #FFFFFF;
+  --address-bar-bg: #FFFFFF;
+  --card-bg: #FFFFFF;
+  --bar-bg: #FFFFFF;
+  --tile-bg: #FFFFFF;
+  --tile-hover: #E1ECF5;
+  --border: #10202E26;
+  --divider: #10202E1A;
+  --text: #10202E;
+  --text-secondary: #42586B;
+  --text-tertiary: #5A7083;
+  --accent: #0067A8;
+  --accent-text: #FFFFFF;
+  --hover: #10202E0D;
+  --pressed: #10202E1A;
+  --selection: #0067A826;
+  --selection-border: #0067A8;
+  --tab-active: #FFFFFF;
+  --danger: #B3261E;
+}

@@ -13,6 +13,9 @@ use velopack::{VelopackAsset, VelopackAssetFeed};
 use velopack::{UpdateCheck, UpdateInfo, UpdateManager, VelopackApp};
 
 pub const REPO: &str = "https://github.com/gelenmedya/rustyfiles";
+/// Explorador Azul: a fork never takes the original's updates, which would replace its own changes. Its source is brought up to
+/// date by merging the original's releases (see EXPLORADOR-AZUL.md).
+pub const OWN_BUILD: bool = true;
 /// AppUserModelID of the installed app (Velopack names shortcuts "velopack.<pack id>").
 pub const APP_ID: &str = "velopack.rustyfiles";
 
@@ -61,7 +64,7 @@ pub fn startup() {
     let dismissed = crate::settings::Settings::dismissed_update_only();
     let pending = dismissed.as_ref().and_then(|_| manager()).and_then(|um| um.get_update_pending_restart()).map(|asset| asset.Version);
     VelopackApp::build()
-        .set_auto_apply_on_startup(applies_update_at_start(first.as_deref(), rf_win::package::is_packaged(), pending.as_deref(), dismissed.as_deref()))
+        .set_auto_apply_on_startup(!OWN_BUILD && applies_update_at_start(first.as_deref(), rf_win::package::is_packaged(), pending.as_deref(), dismissed.as_deref()))
         // (an install registers nothing new by itself: what a new install may take over is asked in its first window, `ask_first_start`)
         .on_after_install_fast_callback(|_| after_install_or_update())
         .on_after_update_fast_callback(|_| {
@@ -332,6 +335,9 @@ pub fn is_beta(version: &str) -> bool {
 }
 
 fn manager() -> Option<UpdateManager> {
+    if OWN_BUILD {
+        return None;
+    }
     // a beta or nightly copy follows at least its own channel (`UpdateChannel::effective`); pre-releases are asked for
     // whenever the channel is not Stable, and the feed is then narrowed to the channel's own releases
     let channel = update_channel().effective(env!("CARGO_PKG_VERSION"));
@@ -606,7 +612,7 @@ pub fn spawn_checks(cx: &mut gpui::App, changed: impl Fn(&mut gpui::App) + 'stat
         log::info!("store edition: package {}", rf_win::package::full_name().unwrap_or_default());
         set(State::Store);
     }
-    if std::env::var_os("RUSTYFILES_CONFIG_DIR").is_some() && !fake {
+    if (OWN_BUILD || std::env::var_os("RUSTYFILES_CONFIG_DIR").is_some()) && !fake {
         return;
     }
     cx.spawn(async move |cx| {

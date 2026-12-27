@@ -1,0 +1,49 @@
+# Ajustes iniciales de Explorador Azul: perfil ligero
+theme = "system"                   # claro u oscuro, igual que Windows
+theme_folder = "Explorador Azul"
+run_in_background = false
+restore_session = false
+backdrop = "solid"
+menu_material = "solid"
+animations = "off"
+folder_animations = "off"
+smooth_scroll = false
+renderer = "cpu"   # unico modo medido por debajo de 60 MB; "auto" suma unos 37 MB de memoria grafica
+
+dock_enabled = false
+quick_search = false
+hyperdrive_enabled = false
+git_integration = false
+directlook_enabled = false
+catch_explorer_windows = false
+preview_open = false
+preview_autoplay_video = false
+
+# Actualizaciones y avisos
+auto_update = false
+addons_auto_update = false
+show_whats_new = false
+star_asked = true
+donate_never = true
+tips_off = true
+quick_setup_closed = true
+
+# Miniaturas
+thumb_cache_mb = 32
+thumb_disk_mb = 256
+
+# Busqueda: solo el indice que Windows ya mantiene
+search_index = true
+name_index = false
+index_hard_drives = false
+
+# Seguridad: papelera y copia verificada byte a byte
+delete_to_bin = true
+copy_verify = "full"
+default_view = "details"
+
+# Aspecto: barra lateral simple
+sidebar_folded = ["tags"]
+home_hidden = ["network", "tags"]
+sidebar_drive_space = true
+sidebar_drive_free = true

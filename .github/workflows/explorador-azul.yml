@@ -29,17 +29,33 @@ jobs:
         with:
           shared-key: explorador-azul
       - name: Compilar
-        run: cargo build --release --locked -p rf-app -p rf-dialog
-      - name: Reunir archivos
         shell: pwsh
         run: |
-          New-Item -ItemType Directory salida | Out-Null
-          Copy-Item target/release/rustyfiles.exe, target/release/rustyfiles_dialog.dll, LICENSE, THIRD-PARTY-NOTICES.md salida
-          Get-ChildItem salida -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Tee-Object salida/SHA256.txt
+          cargo build --release --locked -p rf-app -p rf-dialog 2>&1 | Tee-Object registro.txt
+          if ($LASTEXITCODE -ne 0) {
+            # (los errores quedan a la vista en la pagina de la compilacion)
+            Select-String -Path registro.txt -Pattern '^error' -Context 0,12 | Select-Object -First 9 | ForEach-Object {
+              $texto = (@($_.Line) + $_.Context.PostContext) -join '%0A'
+              Write-Host "::error::$texto"
+            }
+            exit 1
+          }
+      - name: Reunir archivos
+        # carpeta portatil: el programa en current, y los ajustes y el tema en data, sin tocar AppData
+        shell: pwsh
+        run: |
+          $raiz = 'salida/Explorador Azul'
+          New-Item -ItemType Directory "$raiz/current", "$raiz/data/themes" -Force | Out-Null
+          New-Item -ItemType File "$raiz/.portable" | Out-Null
+          Copy-Item target/release/rustyfiles.exe, target/release/rustyfiles_dialog.dll, LICENSE, THIRD-PARTY-NOTICES.md "$raiz/current"
+          Copy-Item explorador-azul/settings.toml "$raiz/data"
+          Copy-Item 'explorador-azul/Explorador Azul' "$raiz/data/themes" -Recurse
+          Get-ChildItem "$raiz/current" -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Tee-Object salida/SHA256.txt
       - name: Guardar
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: explorador-azul
           path: salida
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 14

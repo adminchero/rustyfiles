@@ -7157,7 +7157,7 @@ fn update_card(p: &Palette, s: &Settings) -> AnyElement {
     use crate::installer::State;
     let state = crate::installer::state();
     let text = match &state {
-        State::NotInstalled => t!("Bu kopya kurulum programıyla kurulmadı: güncellemeleri GitHub'dan indirin.").to_string(),
+        State::NotInstalled => "Esta versión propia no se actualiza sola, para no perder tus cambios.".to_string(),
         State::Store => t!("Güncellemeleri Microsoft Store getirir.").to_string(),
         State::StoreUpdate => t!("Microsoft Store'da yeni sürüm var.").to_string(),
         State::Idle => t!("Güncellemeler GitHub'dan gelir.").to_string(),
@@ -7171,7 +7171,7 @@ fn update_card(p: &Palette, s: &Settings) -> AnyElement {
         State::Failed(e) => format!("{} {e}", t!("Denetlenemedi:")),
     };
     let control = match state {
-        State::NotInstalled => button("upd-web", p, t!("Sürümler sayfası"), |_, _| open_url(RELEASES_URL)),
+        State::NotInstalled => button("upd-web", p, "Versiones del original", |_, _| open_url(RELEASES_URL)),
         // (the app's own page in the Store, Store ID 9N240DPGLG00: its updates are offered there)
         State::Store => h_flex()
             .gap_2()
@@ -7310,14 +7310,13 @@ const SITE_URL: &str = "https://rustyfiles.com";
 pub(crate) const DISCORD_URL: &str = "https://discord.gg/rustyfiles";
 pub(crate) const SOURCEFORGE_REVIEW_URL: &str = "https://sourceforge.net/projects/rustyfiles/reviews/";
 pub(crate) const STORE_REVIEW_URL: &str = "ms-windows-store://review/?ProductId=9N240DPGLG00";
-const REDDIT_URL: &str = "https://www.reddit.com/r/rustyfilesapp/";
 const ISSUES_URL: &str = "https://github.com/gelenmedya/rustyfiles/issues/new";
-const IDEAS_URL: &str = "https://github.com/gelenmedya/rustyfiles/discussions/categories/ideas";
 
 /// The bug form on GitHub with what a reporter rarely writes and we always ask for filled in: the version and build, and the
 /// setup around it (Windows build, architecture, scale, mode, material, language). Many reports waited for a "which version?"
 /// round trip (2026-12-23: 32 open issues lacked exactly this). The log and paths are left out on purpose: they name the person's
 /// folders, and nothing of them is sent without being seen; the person reads and edits every field before posting.
+#[allow(dead_code)] // (this fork's problems are not the original author's to answer: the About page has no bug form)
 fn bug_report_url(window: &Window, cx: &App) -> String {
     let s = cx.global::<Settings>();
     // (the Dock page and its switch are Windows only; elsewhere rustyfiles is always the file manager)
@@ -7362,27 +7361,18 @@ fn query_value(v: &str) -> String {
 }
 const RELEASES_URL: &str = "https://github.com/gelenmedya/rustyfiles/releases";
 
-/// The About page's top: the logo beside the name (the brand wordmark, as on rustyfiles.com and the speed test card), drawn once per
-/// theme at twice its size so it stays sharp up to 200 % scaling.
+/// The About page's top: this fork's own mark, drawn once at twice its size so it stays sharp up to 200 % scaling.
 fn about_wordmark(p: &Palette) -> AnyElement {
-    use std::sync::{Arc, Mutex};
-    static DRAWN: Mutex<[Option<Arc<gpui::RenderImage>>; 2]> = Mutex::new([None, None]);
-    const HEIGHT: f32 = 44.0;
-    let ink = if p.dark { crate::brand::WORDMARK_INK } else { "#1b1a1f" };
-    let image = {
-        let mut drawn = DRAWN.lock().unwrap_or_else(|e| e.into_inner());
-        let slot = &mut drawn[p.dark as usize];
-        if slot.is_none() {
-            *slot = crate::brand::wordmark_image((HEIGHT * 2.0) as u32, ink);
-        }
-        slot.clone()
-    };
-    let Some(image) = image else { return div().into_any_element() };
-    div()
+    static DRAWN: std::sync::OnceLock<Option<std::sync::Arc<gpui::RenderImage>>> = std::sync::OnceLock::new();
+    let Some(image) = DRAWN.get_or_init(|| crate::brand::small_logo_image(112)).clone() else { return div().into_any_element() };
+    h_flex()
         .px_1()
         .pt_2()
         .pb_3()
-        .child(gpui::img(image).h(px(HEIGHT)).w(px(HEIGHT * crate::brand::wordmark_aspect())))
+        .gap_3()
+        .items_center()
+        .child(gpui::img(image).size(px(56.)))
+        .child(div().text_xl().font_weight(FontWeight::SEMIBOLD).text_color(p.text).child("Explorador Azul"))
         .into_any_element()
 }
 
@@ -7392,7 +7382,7 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     let pp = *p;
     let s = cx.global::<Settings>().clone();
     // the Store edition is updated by the Store: the switches for our own updates have nothing to switch there
-    let own_updates: Vec<AnyElement> = if rf_win::package::is_packaged() {
+    let own_updates: Vec<AnyElement> = if crate::installer::OWN_BUILD || rf_win::package::is_packaged() {
         Vec::new()
     } else {
         vec![
@@ -7431,26 +7421,17 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         card(
             p,
             L::FolderOpen,
-            "rustyfiles",
+            "Explorador Azul",
             Some(&version),
-            button("copy-ver", p, t!("Kopyala"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(format!("rustyfiles {ver}")))),
+            button("copy-ver", p, t!("Kopyala"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(format!("Explorador Azul {ver}")))),
         ),
         update_card(p, &s),
-        section(p, "GitHub"),
+        section(p, "Basado en rustyfiles"),
+        link_row(p, "original", L::Globe, "rustyfiles, de Özer Güzel (Gelen Medya)", Some("Programa original, con licencia MIT. Explorador Azul es una versión modificada y no es oficial."), |_, _| open_url(REPO_URL)),
         link_row(p, "gh-star", L::Star, t!("GitHub'da yıldız ver"), Some(t!("rustyfiles işinize yarıyorsa başkalarının da bulmasına yardım eder.")), |_, _| open_url(REPO_URL)),
         link_row(p, "coffee", L::Coffee, t!("Geliştiriciye bir kahve ısmarla"), Some(t!("rustyfiles'ı tek başıma geliştiriyorum; her destek, devam etmeme yardım eder.")), |_, _| open_url(crate::installer::DONATE)),
-        link_row(p, "gh-issue", L::MessageSquare, t!("Hata bildir"), Some(t!("Sürüm ve sistem bilgileri forma eklenir; göndermeden önce görüp değiştirebilirsin.")), |window, cx| {
-            let url = bug_report_url(window, cx);
-            std::thread::spawn(move || {
-                let _ = rf_win::shell::open(std::path::Path::new(&url));
-            });
-        }),
-        link_row(p, "gh-idea", L::Sparkles, t!("Öneride bulun"), None, |_, _| open_url(IDEAS_URL)),
         link_row(p, "gh-notes", L::ScrollText, t!("Sürüm notları"), None, |_, _| open_url(RELEASES_URL)),
-        section(p, t!("Topluluk")),
         link_row(p, "site", L::Globe, t!("Web sitesi"), Some("rustyfiles.com"), |_, _| open_url(SITE_URL)),
-        link_row(p, "discord", L::Users, t!("Discord sunucusu"), Some(t!("Soru sor, fikir paylaş, yeni sürümlerden haberdar ol.")), |_, _| open_url(DISCORD_URL)),
-        link_row(p, "reddit", L::MessageCircle, "Reddit", Some("r/rustyfilesapp"), |_, _| open_url(REDDIT_URL)),
         div()
             .px_1()
             .text_xs()
@@ -7494,6 +7475,22 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
                 .iter()
                 .map(|(n, l)| sub(&pp, n, Some(l), div().into_any_element()))
                 .collect()
+            },
+            cx,
+        ),
+        expander(
+            "app-license",
+            p,
+            L::ScrollText,
+            "Licencia",
+            Some("MIT"),
+            None,
+            || {
+                let notice = include_str!("../../../LICENSE");
+                notice.replace("\r\n", "\n").split("\n\n").map(|paragraph| {
+                    div().px_4().py_1().whitespace_normal().text_sm().text_color(p.text)
+                        .child(paragraph.trim().replace('\n', " ")).into_any_element()
+                }).collect()
             },
             cx,
         ),

@@ -13943,7 +13943,7 @@ mod pinned_tab_tests {
 /// stable across dual-pane switches instead of reverting to the focused pane's folder title (issue #4851).
 fn window_title_for(custom_name: Option<&str>, active_folder_title: &str) -> String {
     let label = custom_name.map(str::trim).filter(|n| !n.is_empty()).unwrap_or(active_folder_title);
-    format!("{label} - rustyfiles")
+    format!("{label} - Explorador Azul")
 }
 
 #[cfg(test)]
@@ -13965,11 +13965,11 @@ mod named_session_tests {
 
     #[test]
     fn window_title_keeps_custom_tab_name_across_dual_pane_switches() {
-        assert_eq!(window_title_for(Some("test1"), "Downloads"), "test1 - rustyfiles");
-        assert_eq!(window_title_for(Some("test1"), "Documents"), "test1 - rustyfiles");
-        assert_eq!(window_title_for(Some("  test1  "), "Documents"), "test1 - rustyfiles");
-        assert_eq!(window_title_for(None, "Downloads"), "Downloads - rustyfiles");
-        assert_eq!(window_title_for(Some("   "), "Downloads"), "Downloads - rustyfiles");
+        assert_eq!(window_title_for(Some("test1"), "Downloads"), "test1 - Explorador Azul");
+        assert_eq!(window_title_for(Some("test1"), "Documents"), "test1 - Explorador Azul");
+        assert_eq!(window_title_for(Some("  test1  "), "Documents"), "test1 - Explorador Azul");
+        assert_eq!(window_title_for(None, "Downloads"), "Downloads - Explorador Azul");
+        assert_eq!(window_title_for(Some("   "), "Downloads"), "Downloads - Explorador Azul");
     }
 
     #[test]
