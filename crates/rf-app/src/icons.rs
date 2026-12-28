@@ -269,6 +269,11 @@ pub fn category_for_ext(ext: &str) -> Category {
     }
 }
 
+/// A photo or a video with a picture to show: not one that is only in the cloud, which would be downloaded for it.
+pub fn is_photo_or_video(e: &Entry) -> bool {
+    has_sure_thumbnail(e) && matches!(category(e), Category::Image | Category::Video)
+}
+
 /// Files the shell can render a content thumbnail for: the types of our own list, and those of `may_have_thumbnail`.
 pub fn has_thumbnail(e: &Entry) -> bool {
     has_sure_thumbnail(e) || may_have_thumbnail(e)

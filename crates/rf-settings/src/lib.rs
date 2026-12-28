@@ -3194,6 +3194,13 @@ pub static TILE_SIZE_LINE: std::sync::atomic::AtomicBool = std::sync::atomic::At
 
 pub static TILE_NAME_LINES: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(2);
 
+/// Settings › "Show thumbnails", for the row height, which is asked where there is no `App`.
+pub static THUMBNAILS_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+pub fn thumbnails_shown() -> bool {
+    THUMBNAILS_SHOWN.load(Ordering::Relaxed)
+}
+
 pub fn compact_items() -> bool {
     COMPACT_ITEMS.load(Ordering::Relaxed)
 }

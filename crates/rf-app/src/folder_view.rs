@@ -1828,6 +1828,8 @@ pub struct FolderView {
     /// Whether any entry is a cloud file, for the entries generation it was worked out for (the
     /// Sync column; asked several times per frame).
     cloud_cache: std::cell::Cell<Option<(u64, bool)>>,
+    /// Whether the listing has a photo or a video (`photo_rows`), for this `entries_gen`.
+    photo_cache: std::cell::Cell<Option<(u64, bool)>>,
     pub sort: SortSpec,
     /// The columns after `sort.key` in a sort by several (Shift+click on headers, Details). Empty
     /// for the menu's sorts and a plain click. Whoever changes it drops `sorted_cache`: the cache
@@ -2374,6 +2376,7 @@ impl FolderView {
             view_job: 0,
             grouped_at: 0,
             cloud_cache: Default::default(),
+            photo_cache: Default::default(),
             parents: Vec::new(),
             tag_paths: Vec::new(),
             shell_items: Vec::new(),
@@ -6121,7 +6124,24 @@ impl FolderView {
         } else {
             &ROW_SIZES
         };
-        px(sizes[(self.row_size as usize).min(sizes.len() - 1)])
+        let h = px(sizes[(self.row_size as usize).min(sizes.len() - 1)]);
+        if self.photo_rows() { h.max(PHOTO_ROW_H) } else { h }
+    }
+
+    /// Whether the Details rows are tall enough for the photos and videos in them to be told apart: a photo at the 16 px of an icon
+    /// cannot be. Every row of the list has one height, so it is for the whole folder.
+    fn photo_rows(&self) -> bool {
+        if self.view_mode != ViewMode::Details || !crate::settings::thumbnails_shown() {
+            return false;
+        }
+        match self.photo_cache.get() {
+            Some((g, any)) if g == self.entries_gen => any,
+            _ => {
+                let any = self.entries.iter().any(icons::is_photo_or_video);
+                self.photo_cache.set(Some((self.entries_gen, any)));
+                any
+            }
+        }
     }
 
     /// How many stops the layout panel's size slider shows for the layout on screen: one per size it has
@@ -10331,6 +10351,7 @@ impl FolderView {
         let h_off = self.h_off;
         let grouped = self.grouped();
         let row_h = self.row_h();
+        let photo_rows = self.photo_rows();
         // The age badge is a small box of one width for every age (as One Commander has it), a few pixels shorter than the row,
         // wide enough for "10 min" with the edge it has on glass.
         let age_badge_h = (f32::from(row_h) - 4.).min(22.);
@@ -10407,8 +10428,19 @@ impl FolderView {
             // (hidden, a cloud file not on this PC, or cut: issue 201)
             let dim = e.is_hidden() || e.is_cloud_placeholder() || (crate::cut_marks::any() && self.path_of(ei).is_some_and(|p| crate::cut_marks::is_cut(&p)));
             let name: SharedString = crate::rtl::display_text(&self.row_label(e, ext, renamed.as_ref())).into();
-            let picture = row_icons.render(&self.images, self.parent_of(ei), e, Some(ei as usize), cx);
-            let overlay = self.overlay_of(ei, icon::MD, cx);
+            // (a file on a server would be downloaded for its picture)
+            let photo = (photo_rows && icons::is_photo_or_video(e))
+                .then(|| self.parent_of(ei).filter(|d| !rf_win::ftp::is_remote(d)))
+                .flatten()
+                .and_then(|d| {
+                    let side = crate::image_cache::ui_px(f32::from(PHOTO_SIDE) as u32);
+                    self.images.update(cx, |c, cx| c.thumbnail_fit(d, e, side, side, cx))
+                });
+            let (picture, picture_px) = match photo {
+                Some(im) => (img(im).size(PHOTO_SIDE).flex_shrink_0().object_fit(ObjectFit::Contain).into_any_element(), PHOTO_SIDE),
+                None => (row_icons.render(&self.images, self.parent_of(ei), e, Some(ei as usize), cx), icon::MD),
+            };
+            let overlay = self.overlay_of(ei, picture_px, cx);
             let e = &self.entries[ei as usize];
             let git_state = self.git.as_ref().and_then(|g| rf_win::git::state_for_child(g, self.parent_of(ei)?, &e.name));
             let git_cell = col_git.then(|| {
@@ -10688,9 +10720,9 @@ impl FolderView {
                         .overflow_hidden()
                         // Settings → "Show checkboxes when selecting items"
                         .when(checkboxes, |d| d.child(self.selection_check(vi, selected, "rowgrp", &p, cx)))
-                        .child(div().flex_shrink_0().on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(download_marked(link_marked(
-                            faded(picture, dim, icon::MD),
-                            icon::MD,
+                        .child(div().flex_shrink_0().when(photo_rows, |d| d.w(PHOTO_SIDE).flex().justify_center()).on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.icon_hit = true)).child(download_marked(link_marked(
+                            faded(picture, dim, picture_px),
+                            picture_px,
                             e.link,
                             overlay,
                         ), self.part_frac(ei))).map(|d| if names_only {
@@ -13804,6 +13836,9 @@ const CARD_FACT_LINE: f32 = 16.;
 const CARD_LINE_GAP: f32 = 2.;
 /// The height of a row of cards, with the gap between rows.
 const CARD_ROW_H: f32 = 88.;
+/// The least height of a Details row in a folder with photos or videos, and the side of their pictures there.
+const PHOTO_ROW_H: Pixels = px(48.);
+const PHOTO_SIDE: Pixels = px(40.);
 
 /// The room a card leaves above and below its text when it has all four lines (a file's): what keeps one card's text apart from
 /// the next card's.
