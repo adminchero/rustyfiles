@@ -10492,11 +10492,12 @@ impl FolderView {
             let sync_cell = col_sync.then(|| {
                 // (the same states as the sort by this column: the pinned attribute counts only on an item with the Cloud Files tag,
                 // issue 3437)
-                use rf_core::sortkeys::{SYNC_ALWAYS_HERE, SYNC_AVAILABLE, SYNC_ONLINE_ONLY, sync_rank};
+                use rf_core::sortkeys::{SYNC_ALWAYS_HERE, SYNC_AVAILABLE, SYNC_ONLINE_ONLY, SYNC_PENDING, sync_rank};
                 let state = match sync_rank(e) {
                     SYNC_ONLINE_ONLY => Some((L::Cloud, p.accent, t!("Yalnızca çevrimiçi"))),
                     SYNC_ALWAYS_HERE => Some((L::CircleCheck, gpui::rgb(0x2EA043).into(), t!("Her zaman bu cihazda"))),
                     SYNC_AVAILABLE => Some((L::CircleCheck, p.text_tertiary, t!("Bu cihazda kullanılabilir"))),
+                    SYNC_PENDING => Some((L::Upload, p.text_secondary, "Pendiente de subir")),
                     _ => None,
                 };
                 h_flex()
@@ -10511,11 +10512,12 @@ impl FolderView {
                     .children(state.map(|(_, _, label)| Self::held_text(label, cx)))
             });
             let cloud_badge = if col_sync { None } else {
-                use rf_core::sortkeys::{SYNC_ALWAYS_HERE, SYNC_ONLINE_ONLY, sync_rank};
+                use rf_core::sortkeys::{SYNC_ALWAYS_HERE, SYNC_ONLINE_ONLY, SYNC_PENDING, sync_rank};
                 let rank = sync_rank(e);
                 let (icon, color) = match rank {
                     SYNC_ONLINE_ONLY => (Some(L::Cloud), p.accent),
                     SYNC_ALWAYS_HERE => (Some(L::CircleCheck), gpui::rgb(0x2EA043).into()),
+                    SYNC_PENDING => (Some(L::Upload), p.text_secondary),
                     _ => (None, p.text),
                 };
                 icon.map(|ic| {
@@ -10525,7 +10527,11 @@ impl FolderView {
                         .px_1()
                         .child(Icon::new(ic).size(icon::SM).text_color(color))
                         .tooltip(move |_, cx| {
-                            let tip = if rank == SYNC_ONLINE_ONLY { t!("Yalnızca çevrimiçi") } else { t!("Her zaman bu cihazda") };
+                            let tip = match rank {
+                                SYNC_ONLINE_ONLY => t!("Yalnızca çevrimiçi"),
+                                SYNC_PENDING => "Pendiente de subir",
+                                _ => t!("Her zaman bu cihazda"),
+                            };
                             rf_ui::tooltip::label(tip, cx)
                         })
                 })

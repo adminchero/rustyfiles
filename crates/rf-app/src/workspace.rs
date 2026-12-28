@@ -10007,6 +10007,7 @@ impl Workspace {
         let loading = tab.loading;
         let ms = tab.load_ms;
         let git = tab.git.clone();
+        let here = tab.location().path().map(Path::to_path_buf);
         // Settings → Developer tools → "Open in editor" button
         let ide_button = {
             let prefs = cx.global::<crate::settings::Settings>();
@@ -10090,6 +10091,7 @@ impl Workspace {
             };
             crate::transfer_view::strip(&self.ops, p, rf_core::transfer::strip_room(bar_w, held), window, cx)
         });
+        let left = left.children(here.and_then(|d| crate::nube::closed_note(&d, p, cx)));
         let perf = cx.global::<crate::settings::Settings>().show_perf_info;
         h_flex()
             .h(px(32.))

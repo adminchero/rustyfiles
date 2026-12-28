@@ -1239,12 +1239,14 @@ impl FolderView {
         // Explorador Azul: a synced item goes from the cloud and the other devices too, so that is always asked and said
         if paths.iter().any(|p| rf_win::listing::synced(p)) {
             let what = if paths.len() == 1 { format!("«{}»", rf_core::history::display_name(&paths[0])) } else { format!("{} elementos", paths.len()) };
+            let pending = self.selected.iter().any(|&i| self.entries.get(i as usize).is_some_and(|e| e.cloud_pending));
+            let only = if pending { "Ojo: hay algo que todavía no se ha subido, y la copia de esta PC puede ser la única. " } else { "" };
             let place = if permanent { "Aquí se borrará sin pasar por la papelera de Windows. " } else { "" };
             crate::prompt::show(
                 "¿Eliminar también de la nube?",
                 Some(format!(
-                    "{what} está en una carpeta sincronizada, como OneDrive. Si lo eliminas, también desaparecerá de la nube y de tus otros dispositivos. {place}\
-                     Si solo quieres espacio en esta PC, cancela y usa «Liberar espacio» del clic derecho."
+                    "{what} está en una carpeta sincronizada, como OneDrive. Si lo eliminas, también desaparecerá de la nube y de tus otros dispositivos. {only}{place}\
+                     Si solo quieres espacio en esta PC, cancela y usa «Liberar espacio» del clic derecho, con OneDrive abierto."
                 )),
                 None,
                 vec![

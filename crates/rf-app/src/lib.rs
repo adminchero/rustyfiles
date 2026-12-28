@@ -39,6 +39,7 @@ mod convert_documents;
 mod aliases;
 mod azul;
 mod estilo;
+mod nube;
 mod app_icon;
 mod background;
 mod cut_marks;

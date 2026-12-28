@@ -173,7 +173,7 @@ fn list_dir_here(
     let result = loop {
         if let Some(mut e) = to_entry(&data) {
             if in_sync || (e.is_dir() && roots.iter().any(|r| same_path(&dir.join(&*e.name), r))) {
-                e.cloud = true;
+                stands_in_sync(&mut e);
             }
             // Explorer's localized folder names (only read-only / system folders can have one)
             if localize && e.is_dir() && e.attrs & (attrs::READONLY | attrs::SYSTEM) != 0 {
@@ -272,7 +272,7 @@ pub fn stat_entry(dir: &Path, name: &str) -> Result<Option<Entry>, ListError> {
     // (issue 4222: as in `list_dir`, where the item stands can make it a synced one)
     let roots = sync_root_paths();
     if inside_sync_root(dir, &roots) || roots.iter().any(|r| same_path(&dir.join(&*e.name), r)) {
-        e.cloud = true;
+        stands_in_sync(&mut e);
     }
     if e.is_dir() && e.attrs & (attrs::READONLY | attrs::SYSTEM) != 0 && !crate::localized::is_network(dir) {
         e.label = crate::localized::folder_label(&dir.join(&*e.name), Some(e.attrs));
@@ -317,6 +317,7 @@ pub(crate) fn to_entry(d: &WIN32_FIND_DATAW) -> Option<Entry> {
     e.cloud = a & attrs::REPARSE_POINT != 0 && is_cloud_tag(d.dwReserved0);
     // (the rest of the program goes on seeing a cloud file as the ordinary one it behaves as)
     if e.cloud {
+        e.cloud_pending = kind == EntryKind::File && not_in_sync(d.dwReserved0) && !e.is_cloud_placeholder();
         e.attrs &= !attrs::REPARSE_POINT;
     }
     Some(e)
@@ -393,6 +394,21 @@ fn is_cloud_tag(tag: u32) -> bool {
     tag & !SUBTYPE_BITS == IO_REPARSE_TAG_CLOUD
 }
 
+/// Whether a Cloud Files tag says that the item was changed here and the cloud does not have the change. Measured with
+/// `CfGetPlaceholderStateFromAttributeTag` (2026-12-28): `0x9000_601A` is in sync, `0x9000_201A` is not.
+fn not_in_sync(tag: u32) -> bool {
+    tag & 0x4000 == 0
+}
+
+/// Marks an item listed inside a sync root. A file there without a Cloud Files tag was never uploaded: the sync program gives each
+/// file its tag then. A folder may have none (issue 4222), so nothing is said of it.
+fn stands_in_sync(e: &mut Entry) {
+    if !e.cloud && !e.is_dir() && !e.link && !e.is_system() {
+        e.cloud_pending = true;
+    }
+    e.cloud = true;
+}
+
 /// The registered sync roots, read again at most once a minute: a listing is asked for often and
 /// the roots change only when a sync program is set up or removed.
 fn sync_root_paths() -> Vec<std::path::PathBuf> {
@@ -425,7 +441,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
 /// Whether `dir` is a registered sync root or stands inside one. Only then do its items count as
 /// synced by where they stand: a plain folder beside a sync root does not (issue 2613) and an old
 /// pinned attribute outside one does not either (issue 3437).
-fn inside_sync_root(dir: &Path, roots: &[std::path::PathBuf]) -> bool {
+pub(crate) fn inside_sync_root(dir: &Path, roots: &[std::path::PathBuf]) -> bool {
     let dir = folded_path(dir);
     roots.iter().any(|r| {
         let root = folded_path(r);
@@ -561,6 +577,17 @@ mod tests {
     /// Issue 4222: folders inside OneDrive showed no sync status while files did. A folder on this
     /// device has no Cloud Files tag left, so where it stands decides: inside a registered sync
     /// root it counts as synced, beside the root it does not.
+    #[test]
+    fn a_file_without_a_tag_in_a_sync_folder_is_pending_and_a_folder_is_not() {
+        let mut f = Entry::new("a.txt", EntryKind::File, 1, 1, 1, 0);
+        stands_in_sync(&mut f);
+        assert!(f.cloud && f.cloud_pending);
+        let mut d = Entry::new("a", EntryKind::Dir, 0, 1, 1, attrs::DIRECTORY);
+        stands_in_sync(&mut d);
+        assert!(d.cloud && !d.cloud_pending);
+        assert!(not_in_sync(0x9000_201A) && !not_in_sync(0x9000_601A) && !not_in_sync(0x9000_E01A));
+    }
+
     #[test]
     fn a_folder_inside_a_sync_root_counts_as_synced_and_one_beside_it_does_not() {
         let roots = vec![std::path::PathBuf::from(r"C:\Users\me\OneDrive")];

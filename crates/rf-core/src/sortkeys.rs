@@ -32,6 +32,8 @@ pub const SYNC_ONLINE_ONLY: u8 = 0;
 pub const SYNC_AVAILABLE: u8 = 1;
 pub const SYNC_ALWAYS_HERE: u8 = 2;
 pub const SYNC_NONE: u8 = 3;
+/// Here only, or changed here: not in the cloud yet.
+pub const SYNC_PENDING: u8 = 4;
 
 /// The sync column's state of an entry: the same cases the column draws. Only an item of a cloud
 /// sync folder counts as available here, or as kept here on purpose. The listing marks those with
@@ -42,6 +44,8 @@ pub const SYNC_NONE: u8 = 3;
 pub fn sync_rank(e: &Entry) -> u8 {
     if e.is_cloud_placeholder() {
         SYNC_ONLINE_ONLY
+    } else if e.cloud && e.cloud_pending {
+        SYNC_PENDING
     } else if e.cloud && e.attrs & ATTR_PINNED != 0 {
         SYNC_ALWAYS_HERE
     } else if e.cloud {
@@ -203,6 +207,13 @@ mod tests {
         let mut live = file("live", attrs::DIRECTORY | ATTR_PINNED);
         live.cloud = true;
         assert_eq!(sync_rank(&live), SYNC_ALWAYS_HERE);
+    }
+
+    #[test]
+    fn a_file_the_cloud_does_not_have_is_pending_even_when_it_is_kept_here() {
+        let mut new = file("new", ATTR_PINNED);
+        (new.cloud, new.cloud_pending) = (true, true);
+        assert_eq!(sync_rank(&new), SYNC_PENDING);
     }
 
     #[test]
