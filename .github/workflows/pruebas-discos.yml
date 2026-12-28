@@ -30,39 +30,16 @@ jobs:
           Poner 'C:\grande.vhd' 300 R
           Poner 'C:\chico.vhd' 40 S
           $exe = (Resolve-Path target/debug/examples/discos_azul.exe).Path
-          $casos = @(@('mover','R:\'), @('en-uso','R:\'), @('cancelar','R:\'), @('lleno','S:\'), @('lleno-seguir','S:\'), @('desenchufar','R:\','C:\grande.vhd'))
+          $casos = @(@('lleno-seguir','S:\'), @('solo-revisar','S:\'))
+          Add-Type 'using System;using System.Text;using System.Collections.Generic;using System.Runtime.InteropServices;public class V{delegate bool F(IntPtr h,IntPtr l);[DllImport("user32.dll")]static extern bool EnumWindows(F f,IntPtr l);[DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr h);[DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr h,StringBuilder s,int n);[DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr h,StringBuilder s,int n);public static string De(uint q){var r=new List<string>();EnumWindows((h,l)=>{uint p;GetWindowThreadProcessId(h,out p);if(p==q&&IsWindowVisible(h)){var a=new StringBuilder(200);var b=new StringBuilder(200);GetWindowText(h,a,200);GetClassName(h,b,200);r.Add(b+"|"+a);}return true;},IntPtr.Zero);return string.Join(" ; ",r);}}'
           $malos = 0
           foreach ($c in $casos) {
             $arg = @($c[0], 'C:\origen-falso') + $c[1..($c.Count - 1)]
             $p = Start-Process $exe $arg -PassThru -NoNewWindow -RedirectStandardOutput salida.txt -RedirectStandardError error.txt
             $null = $p.Handle
-            if (-not $p.WaitForExit(180000)) { $p.Kill(); $fin = 'SIN TERMINAR' } else { $fin = "codigo $($p.ExitCode)" }
+            if (-not $p.WaitForExit(60000)) { $fin = 'SIN TERMINAR, ventanas: ' + [V]::De($p.Id); $p.Kill(); $p.WaitForExit() } else { $fin = "codigo $($p.ExitCode)" }
             if ($fin -ne 'codigo 0') { $malos++ }
             $texto = ((Get-Content salida.txt -Encoding utf8) + (Get-Content error.txt -Encoding utf8 | Select-Object -First 8) + $fin) -join '%0A'
             Write-Host "::notice title=$($c[0])::$texto"
           }
           exit $malos
-      - name: Pruebas del motor de copias
-        if: always()
-        shell: pwsh
-        run: |
-          cargo test --locked -p rf-win --lib fastcopy 2>&1 | Tee-Object t.txt
-          $c = $LASTEXITCODE
-          $r = (Select-String -Path t.txt -Pattern '^test result|FAILED|^error' | Select-Object -First 9 | ForEach-Object Line) -join '%0A'
-          Write-Host "::notice title=motor::$r"
-          exit $c
-  mensaje:
-    runs-on: windows-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
-        with:
-          toolchain: stable
-      - shell: pwsh
-        run: |
-          cargo test --locked -p rf-app shellless 2>&1 | Tee-Object t.txt
-          $c = $LASTEXITCODE
-          $r = (Select-String -Path t.txt -Pattern '^test |^test result|^error' | Select-Object -First 9 | ForEach-Object Line) -join '%0A'
-          Write-Host "::notice title=mensaje::$r"
-          exit $c

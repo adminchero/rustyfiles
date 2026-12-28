@@ -19,20 +19,25 @@ fn contenido(i: usize, largo: usize) -> Vec<u8> {
 /// 40 archivos pequeños y `grandes` de 10 MB, con tildes, uno en una ruta de mas de 260 letras.
 fn preparar(origen: &Path, grandes: usize) -> Vec<(PathBuf, Vec<u8>)> {
     let _ = std::fs::remove_dir_all(origen);
+    let lista = lista(grandes);
+    for (r, c) in &lista {
+        std::fs::create_dir_all(origen.join(r).parent().unwrap()).unwrap();
+        std::fs::write(origen.join(r), c).unwrap();
+    }
+    lista
+}
+
+fn lista(grandes: usize) -> Vec<(PathBuf, Vec<u8>)> {
     let mut hondo = PathBuf::from("Año");
     for k in 0..6 {
         hondo.push(format!("carpeta larga con tildes áéíóú número {k} xxxxxxxxxxxxxxx"));
     }
-    std::fs::create_dir_all(origen.join(&hondo)).unwrap();
     let mut lista = vec![(hondo.join("muy hondo ñ.txt"), contenido(999, 5000))];
     for i in 0..40 {
         lista.push((PathBuf::from(format!("Año/canción {i}.txt")), contenido(i, 3000 + i)));
     }
     for i in 0..grandes {
         lista.push((PathBuf::from(format!("Año/vídeo {i}.bin")), contenido(100 + i, 10 << 20)));
-    }
-    for (r, c) in &lista {
-        std::fs::write(origen.join(r), c).unwrap();
     }
     lista
 }
@@ -42,6 +47,12 @@ fn main() {
     let (caso, origen, disco) = (a[1].as_str(), PathBuf::from(&a[2]), PathBuf::from(&a[3]));
     set_journal_dir(std::env::temp_dir().join("rf-diario-azul"));
     let destino = disco.join("destino");
+    // despues de un caso cortado: solo mirar, sin preparar nada
+    if caso == "solo-revisar" {
+        let lista = lista(6);
+        revisar(caso, &origen, &destino, &lista);
+        return;
+    }
     let _ = std::fs::remove_dir_all(&destino);
     std::fs::create_dir_all(&destino).unwrap();
     let lista = preparar(&origen, 6);
