@@ -9,6 +9,7 @@ Es una versión modificada y **no es oficial**. Se conservan `LICENSE` (MIT) y `
 - Inicio por bloques, "Mover a…" y "Enviar" (`crates/rf-app/src/azul.rs`).
 - Panel "Mi estilo" (`crates/rf-app/src/estilo.rs`).
 - Aviso antes de eliminar algo de una carpeta sincronizada.
+- Al dejar el cursor sobre una foto, un video o un PDF, el cuadro de detalles muestra su miniatura.
 - En OneDrive muestra lo que está pendiente de subir, y avisa si OneDrive está cerrado.
 - F3 busca y F4 va a la dirección.
 - Busca teléfonos solo cuando Windows avisa de un cambio, no cada 5 segundos.

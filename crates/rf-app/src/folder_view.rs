@@ -7483,7 +7483,15 @@ impl FolderView {
             let key = (owner_hwnd, key_name);
             // (the card opening starts the measurement: `hover_tip::show_now`)
             let measure = (entry.is_dir() && self.hover_measures(cx)).then(|| cx.entity().downgrade());
+            // The file's own picture. Asked for when the card opens, not here. A cloud file that is not on this PC has none
+            // (`has_sure_thumbnail`): it would be downloaded for it.
+            let pictured = path.as_ref().is_some_and(|p| {
+                icons::has_sure_thumbnail(&entry)
+                    && !rf_win::ftp::is_remote(p)
+                    && crate::archive_view::split_inside(p).is_none()
+            });
             let data = crate::hover_tip::ItemTipData {
+                images: pictured.then(|| self.images.clone()),
                 measure,
                 entry,
                 path: path.clone(),

@@ -16,6 +16,7 @@ use rf_win::dock::panel as geo;
 use rf_win::git::FileState;
 
 use crate::glass_watch::{self, PopupGlass};
+use crate::image_cache::ImageCache;
 use crate::theme::{self, Palette};
 
 /// How long the pointer must rest on an item before the card opens: the same second the toolkit tooltip waits (upstream 1bc04a08),
@@ -217,8 +218,15 @@ pub fn place_tip(cursor: (i32, i32), size_logical: (f32, f32), scale: f32, work:
 
 pub type ItemTipKey = (isize, String);
 
+/// The height of the picture's box in the card, its gap to the text, and the narrowest card that has one.
+const PICTURE_H: f32 = 180.;
+const PICTURE_GAP: f32 = 10.;
+const PICTURE_CARD_W: f32 = 280.;
+
 #[derive(Clone)]
 pub struct ItemTipData {
+    /// Where the file's own picture comes from, for a file that has one.
+    pub images: Option<Entity<ImageCache>>,
     /// The list to tell when the card opens for a folder whose size should be measured then (`FolderView::hover_card_opened`).
     pub measure: Option<gpui::WeakEntity<crate::folder_view::FolderView>>,
     pub entry: Entry,
@@ -489,7 +497,10 @@ fn show_now(key: ItemTipKey, is_swap: bool, cx: &mut App) {
         Some(p) => crate::preview::item_property_rows(p, &data.entry, data.folder_size.clone(), &data.media),
         None => Vec::new(),
     };
-    let size_logical = estimate_card_size(data.entry.shown(), &rows, data.git.is_some());
+    let mut size_logical = estimate_card_size(data.entry.shown(), &rows, data.git.is_some());
+    if data.images.is_some() {
+        size_logical = (size_logical.0.max(PICTURE_CARD_W), size_logical.1 + PICTURE_H + PICTURE_GAP);
+    }
     let (scale, work) = (data.scale, data.work);
     let generation = {
         let host = host_g(cx);
@@ -616,6 +627,8 @@ pub struct HoverTipView {
     /// The glass behind the card while it is shown over a window with glass (`None`: the plain card fill).
     glass: Option<PopupGlass>,
     _watch: Option<Task<()>>,
+    /// Draws the card again when its picture has come.
+    _picture: Option<Subscription>,
     tip_w: f32,
     generation: u64,
     probe: Rc<Cell<Option<(u64, f32)>>>,
@@ -623,10 +636,11 @@ pub struct HoverTipView {
 
 impl HoverTipView {
     fn new() -> Self {
-        Self { data: None, glass: None, _watch: None, tip_w: 220.0, generation: 0, probe: Rc::new(Cell::new(None)) }
+        Self { data: None, glass: None, _watch: None, _picture: None, tip_w: 220.0, generation: 0, probe: Rc::new(Cell::new(None)) }
     }
 
     fn set_data(&mut self, data: ItemTipData, tip_w: f32, generation: u64, cx: &mut Context<Self>) {
+        self._picture = data.images.as_ref().map(|images| cx.observe(images, |_, _, cx| cx.notify()));
         self.data = Some(data);
         self.tip_w = tip_w;
         self.generation = generation;
@@ -655,19 +669,33 @@ impl HoverTipView {
         // (the glass comes off with the card, as a dock tip's does: nothing is captured or drawn for a hidden window)
         self.glass = None;
         self._watch = None;
+        self._picture = None;
         self.data = None;
         cx.notify();
     }
 }
 
 impl Render for HoverTipView {
-    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(d) = &self.data else {
             return div().size_full().into_any_element();
         };
         let p = Palette::for_window(window);
         let surface = if self.glass.is_some() { Popup::Glass } else { Popup::Card };
         let card = crate::folder_view::item_tip_card(&d.entry, d.path.as_ref(), d.folder_size.clone(), &d.media, d.git, &p, window, self.tip_w);
+        // (the box has its size before the picture comes, so the card does not grow under the pointer)
+        let picture = d.images.as_ref().zip(d.path.as_ref().and_then(|p| p.parent())).map(|(images, dir)| {
+            let px_asked = crate::image_cache::ui_px(256);
+            let im = images.update(cx, |c, cx| c.pane_picture(dir, &d.entry, px_asked, cx));
+            div()
+                .w_full()
+                .h(px(PICTURE_H))
+                .mb(px(PICTURE_GAP))
+                .flex()
+                .items_center()
+                .justify_center()
+                .children(im.map(|im| img(im).max_w_full().max_h_full().object_fit(ObjectFit::Contain)))
+        });
         let probe = self.probe.clone();
         let generation = self.generation;
         // The fixed width (window width minus padding and border) makes the measured height the one the final window gets,
@@ -698,6 +726,7 @@ impl Render for HoverTipView {
                         .left_0()
                         .size_full(),
                     )
+                    .children(picture)
                     .child(card),
             )
             .into_any_element()
