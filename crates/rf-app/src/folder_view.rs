@@ -3527,7 +3527,9 @@ impl FolderView {
         }
         let e = self.entries.get(ei as usize)?;
         // links are left out: rustyfiles draws their arrow itself
-        if !e.link && !self.overlay_asked.contains(&e.name) {
+        // Explorador Azul: only a synced item is asked about. The programs that mark others (TortoiseGit) are not used here, and asking
+        // about every row was a quarter of the processor time of a scroll (2026-12-28).
+        if !e.link && e.cloud && !self.overlay_asked.contains(&e.name) {
             let name = e.name.clone();
             self.overlay_asked.insert(name.clone());
             self.overlay_want.push(name);

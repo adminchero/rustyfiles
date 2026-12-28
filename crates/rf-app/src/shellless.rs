@@ -92,27 +92,15 @@ pub fn op_failure_text(err: &anyhow::Error) -> String {
     format!("{err:#}")
 }
 
-/// The card's sentence after "Skip" in the "in use" window: what was left, and that the rest was done.
+/// The card's sentence after "Skip" in the "in use" window: what was left.
 fn held_skipped_text(s: &rf_win::fileops::HeldSkipped) -> String {
-    let delete = s.held == rf_win::fileops::Held::Delete;
+    // (Explorador Azul: "the rest was deleted" was said also when there was no rest)
     match s.left.as_slice() {
         [one] => {
             let name = one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| one.display().to_string());
-            let t = if delete {
-                crate::t!("{name} başka bir programda açık olduğu için atlandı; geri kalanı silindi.")
-            } else {
-                crate::t!("{name} başka bir programda açık olduğu için atlandı; geri kalanı taşındı.")
-            };
-            t.replace("{name}", &name)
+            format!("Se omitió {name} porque otro programa lo tiene abierto.")
         }
-        many => {
-            let t = if delete {
-                crate::t!("{n} öğe başka bir programda açık olduğu için atlandı; geri kalanı silindi.")
-            } else {
-                crate::t!("{n} öğe başka bir programda açık olduğu için atlandı; geri kalanı taşındı.")
-            };
-            t.replace("{n}", &many.len().to_string())
-        }
+        many => format!("Se omitieron {} elementos porque otro programa los tiene abiertos.", many.len()),
     }
 }
 
@@ -120,15 +108,15 @@ fn held_skipped_text(s: &rf_win::fileops::HeldSkipped) -> String {
 mod tests {
     use super::*;
 
-    /// After Skip in the "in use" window the card says what was left and that the rest was done, never "Cancelled" (a Discord report).
+    /// After Skip in the "in use" window the card says what was left, never "Cancelled" (a Discord report).
     #[test]
-    fn skipping_held_items_says_what_was_left_and_that_the_rest_was_done() {
+    fn skipping_held_items_says_what_was_left() {
         use rf_win::fileops::{Held, HeldSkipped};
         let one: anyhow::Error = HeldSkipped { held: Held::Delete, left: vec![std::path::PathBuf::from("a.log")] }.into();
         let text = op_failure_text(&one);
-        assert!(text.contains("a.log") && text.contains(crate::t!("{name} başka bir programda açık olduğu için atlandı; geri kalanı silindi.").split("{name}").nth(1).unwrap()), "{text}");
+        assert_eq!(text, "Se omitió a.log porque otro programa lo tiene abierto.");
         let two: anyhow::Error = HeldSkipped { held: Held::Move, left: vec!["a".into(), "b".into()] }.into();
-        assert_eq!(op_failure_text(&two), crate::t!("{n} öğe başka bir programda açık olduğu için atlandı; geri kalanı taşındı.").replace("{n}", "2"));
+        assert_eq!(op_failure_text(&two), "Se omitieron 2 elementos porque otro programa los tiene abiertos.");
     }
 
     #[test]

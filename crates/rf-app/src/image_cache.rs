@@ -117,6 +117,9 @@ pub fn ui_px(px: u32) -> u32 {
     ((px * s + 99) / 100).max(px)
 }
 
+/// How long the pictures made after a first one are waited for, to be shown with it.
+const BATCH_WAIT: std::time::Duration = std::time::Duration::from_millis(40);
+
 /// The size a list row asks its icon at: the screen's pixels of the 16 px it is drawn at. Windows has a drawing of its own for each
 /// size, and Windows 10's folder at 32 px is a narrow one seen from the side, which came out blurred when a row shrank it to 16 (issue 2317).
 pub fn row_icon_px() -> u32 {
@@ -335,6 +338,8 @@ impl ImageCache {
         let task = cx.spawn(async move |this, cx| {
             while let Some(first) = rx.next().await {
                 let mut batch = vec![first];
+                // (the pictures of one moment together: each batch draws the whole window again)
+                cx.background_executor().timer(BATCH_WAIT).await;
                 while let Ok(r) = rx.try_recv() {
                     batch.push(r);
                 }
