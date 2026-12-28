@@ -31,7 +31,7 @@ jobs:
       - name: Compilar
         shell: pwsh
         run: |
-          cargo build --release --locked -p rf-app -p rf-dialog 2>&1 | Tee-Object registro.txt
+          cargo build --release --locked -p rf-app 2>&1 | Tee-Object registro.txt
           if ($LASTEXITCODE -ne 0) {
             # (los errores quedan a la vista en la pagina de la compilacion)
             Select-String -Path registro.txt -Pattern '^error' -Context 0,14 | Select-Object -First 9 | ForEach-Object {
@@ -47,7 +47,7 @@ jobs:
           $raiz = 'salida/Explorador Azul'
           New-Item -ItemType Directory "$raiz/current", "$raiz/data/themes" -Force | Out-Null
           New-Item -ItemType File "$raiz/.portable" | Out-Null
-          Copy-Item target/release/rustyfiles.exe, target/release/rustyfiles_dialog.dll, LICENSE, THIRD-PARTY-NOTICES.md "$raiz/current"
+          Copy-Item target/release/rustyfiles.exe, LICENSE, THIRD-PARTY-NOTICES.md "$raiz/current"
           Copy-Item explorador-azul/settings.toml "$raiz/data"
           Copy-Item 'explorador-azul/Explorador Azul' "$raiz/data/themes" -Recurse
           Get-ChildItem "$raiz/current" -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Tee-Object salida/SHA256.txt
